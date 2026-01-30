@@ -201,21 +201,20 @@ def parse_command(command: str):
     targets = [normalize_raw_token(t) for t in parsed_args.targets]
 
     if len(targets) >= 1:
-         t0 = targets[0]
-         
-        if (sport == "fb" and t0 in FOOTBALL_COMP_ALIASES) or (sport == "tn" and t0 in TENNIS_TOUNRAMENT_ALIASES):
-             competition = normalize_competition(sport, t0)
-            if len(targets) >= 2:
-             team = normalize_token(targets[1], TEAM_ALIASES)
-        else:
-                competition = None
-                team = normalize_token(t0, TEAM_ALIASES)    
-    return {
-        "sport": sport,
-        "action": action,
-        "competition": competition,
-        "team": team,
-    }
+        first_target = targets[0]
+
+    if (
+        (sport == "fb" and first_target in FOOTBALL_COMP_ALIASES)
+        or (sport == "tn" and first_target in TENNIS_TOUNRAMENT_ALIASES)
+    ):
+        competition = normalize_competition(sport, first_target)
+
+        if len(targets) >= 2:
+            team = normalize_token(targets[1], TEAM_ALIASES)
+    else:
+        competition = None
+        team = normalize_token(first_target, TEAM_ALIASES)
+
 # -------------------------
 # Valid actions by sport
 # -------------------------
