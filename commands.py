@@ -200,10 +200,19 @@ def parse_command(command: str):
 
     targets = [normalize_raw_token(t) for t in parsed_args.targets]
 
+    # FIX 
+    
+    # 1. Initialize variables to None so they always exist
+    first_target = None
+    competition = None
+    team = None
+
+    # 2. Safely assign first_target
     if len(targets) >= 1:
         first_target = targets[0]
 
-    if (
+    # 3. Only run logic if we actually have a target
+    if first_target and (
         (sport == "fb" and first_target in FOOTBALL_COMP_ALIASES)
         or (sport == "tn" and first_target in TENNIS_TOUNRAMENT_ALIASES)
     ):
@@ -211,9 +220,16 @@ def parse_command(command: str):
 
         if len(targets) >= 2:
             team = normalize_token(targets[1], TEAM_ALIASES)
-    else:
+            
+    # If we have targets but it wasn't a competition, treat the first target as the team
+    elif first_target:
         competition = None
         team = normalize_token(first_target, TEAM_ALIASES)
+        
+    # --- FIX ENDS HERE ---
+
+    # Now you can safely return or use sport, action, competition, and team
+    return sport, action, competition, team
 
 # -------------------------
 # Valid actions by sport
@@ -226,7 +242,7 @@ VALID_ACTIONS_BY_SPORT = {
     "ufc": {"scores", "fixtures", "news"},
     "all": {"scores", "fixtures", "news"},
 }
-def validate_command(cmd: dict) ->[bool, str | None]:
+def validate_command(cmd: dict) -> tuple[bool, str | None]:
     sport = cmd["sport"]
     action = cmd["action"]
 
@@ -247,4 +263,4 @@ if __name__ == "__main__":
         try:
             print(parse_command(cmd))
         except SystemExit:
-            print("Invalid command")
+            print("please provide valid command arguments")
