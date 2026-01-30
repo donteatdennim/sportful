@@ -1,0 +1,251 @@
+# cli_commands
+import argparse
+import shlex
+
+# -------------------------
+# Alias tables (canonical)
+# -------------------------
+
+SPORT_ALIASES = {
+    # football
+    "football": "fb",
+    "futbol": "fb",
+    "fb": "fb",
+
+    # tennis
+    "tennis": "tn",
+    "tn": "tn",
+
+    # nba
+    "basketball": "nba",
+    "hoops": "nba",
+    "buckets": "nba",
+    "nba": "nba",
+
+    # ufc
+    "ufc": "ufc",
+    "mma": "ufc",
+
+    # all
+    "all": "all",
+}
+
+ACTION_ALIASES = {
+    "scores": ["scores", "score", "results", "result", "fights", "scr"],
+    "fixtures": ["fixtures", "fixture", "upcoming", "schedule", "schedules", "matches", "match", "fights", "fight"],
+    "news": ["news", "new", "nws"],
+    "table": ["table", "standings", "stand", "ranks", "rankings", "ranking", "league-table", "league-tables", "tbl", "tables"],
+    "competitions": ["competitions", "competition", "comps", "comp", "leagues", "league", "slams", "slam", "tournaments", "tournament", "tourneys", "tourney", "tours", "tour", "cmptns"],
+}
+# Flatten action aliases (alias -> canonical)
+ACTION_ALIASES_FLATTENED = {}
+for canonical, aliases in ACTION_ALIASES.items():
+    for alias in aliases:
+        ACTION_ALIASES_FLATTENED[alias] = canonical
+# -------------------------
+# Canonical football leagues
+# -------------------------
+
+FOOTBALL_LEAGUE_GROUPS = {
+    "premier-league": [
+        "premier-league",
+        "pl",
+        "epl",
+        "prem"
+    ],
+    "champions-league": [
+        "champions-league",
+        "ucl",
+        "cl",
+    ],
+    "fa-cup": [
+        "fa-cup",
+        "fa",
+    ],
+    "club-world-cup": [
+        "club-world-cup",
+        "cwc",
+    ],
+    "world-cup": [
+        "world-cup",
+        "wc",
+        "copa-do-mundo",
+    ],
+    "la-liga": [
+            "la-liga",
+            "liga",
+            "laliga",
+
+
+            ],
+         "serie-a": [
+        "serie-a",
+        "seriea",
+        "italian-league",
+    ],
+    "bundesliga": [
+        "bundesliga",
+        "german-league",
+    ],
+    "ligue-1": [
+        "ligue-1",
+        "ligue1",
+        "french-league",
+    ],
+    "mls": [
+        "mls",
+        "major-league-soccer",
+    ],
+    "championship": [
+        "championship",
+    ],
+}
+
+TENNIS_TOUNRAMENT_GROUPS = {"australian-open": ["australian-open", "aus-open", "ao"],
+                            "french-open": ["french-open", "roland-garros", "fo"],
+                            "wimbledon": ["wimbledon", "the-championships"],
+                            "us-open": ["us-open", "usopen", "us-open-championship"],
+                            "masters-1000": ["masters-1000", "atp-masters", "wta-masters"],
+                            "masters-cup": ["masters-cup", "atp-finals", "wta-finals"],
+                            "masters-500": ["masters-500", "atp-500", "wta-500"],
+
+}
+# Flatten tennis tournament aliases (alias -> canonical)
+TENNIS_TOUNRAMENT_ALIASES = {}
+for canonical, aliases in TENNIS_TOUNRAMENT_GROUPS.items():
+    for a in aliases:
+        TENNIS_TOUNRAMENT_ALIASES[a] = canonical
+
+
+
+
+
+def normalize_raw_token(token: str) -> str:
+        t = token.strip().lower()
+        t = t.replace("_", "-")
+        t = t.replace(" ", "-")
+        while "--" in t:
+                t = t.replace("--", "-")
+        return t    
+
+def normalize_token(token, alias_map):
+        raw = normalize_raw_token(token)
+        return alias_map.get(raw, raw)
+
+def normalize_competition(sport: str, competition: str | None) -> str | None:
+        if competition is None:
+                return None
+        if sport == "fb":
+                return normalize_token(competition, FOOTBALL_COMP_ALIASES)
+        elif sport == "tn":
+                return normalize_token(competition, TENNIS_TOUNRAMENT_ALIASES)
+        else:
+                return normalize_raw_token(competition)
+
+# -------------------------
+# Team groups (canonical -> aliases)
+# -------------------------
+
+TEAM_GROUPS = {
+    "tottenham-hotspur": ["tottenham-hotspur", "tottenham", "spurs"],
+    "san-antonio-spurs": ["san-antonio-spurs", "san-antonio", "spurs-nba"],
+    "mclaren-f1-team": ["mclaren-f1-team", "mclaren-f1", "mclaren", "mcl"],
+    "barcelona": ["barcelona", "fc-barcelona", "barca"],
+}
+
+# Flatten team aliases (alias -> canonical)
+TEAM_ALIASES = {}
+for canonical, aliases in TEAM_GROUPS.items():
+    for a in aliases:
+        TEAM_ALIASES[a] = canonical
+
+# -------------------------
+# Flatten league aliases (alias -> canonical)
+# -------------------------
+
+FOOTBALL_COMP_ALIASES = {}
+for canonical, aliases in FOOTBALL_LEAGUE_GROUPS.items():
+    for a in aliases:
+        FOOTBALL_COMP_ALIASES[a] = canonical
+
+# -------------------------
+# Argparse + parsing
+# -------------------------
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="sportful")
+    parser.add_argument("sport")
+    parser.add_argument("action")
+    #flexible competition/team parsing
+    parser.add_argument("targets", nargs="*", default=[])
+     # options
+    parser.add_argument("--sincedays", type=int, default=None)
+    parser.add_argument("--untildays", type=int, default=None)
+    parser.add_argument("--limit", type=int, default=None)
+
+    return parser
+
+def parse_command(command: str):
+    args_list = shlex.split(command)
+
+    # allow leading keyword "sport"
+    if args_list and args_list[0].lower() == "sportful":
+        args_list = args_list[1:]
+
+    parser = build_parser()
+    parsed_args = parser.parse_args(args_list)
+
+    sport = normalize_token(parsed_args.sport, SPORT_ALIASES)
+    action = normalize_token(parsed_args.action, ACTION_ALIASES_FLATTENED)
+
+    targets = [normalize_raw_token(t) for t in parsed_args.targets]
+
+    if len(targets) >= 1:
+         t0 = targets[0]
+         
+        if (sport == "fb" and t0 in FOOTBALL_COMP_ALIASES) or (sport == "tn" and t0 in TENNIS_TOUNRAMENT_ALIASES):
+             competition = normalize_competition(sport, t0)
+            if len(targets) >= 2:
+             team = normalize_token(targets[1], TEAM_ALIASES)
+        else:
+                competition = None
+                team = normalize_token(t0, TEAM_ALIASES)    
+    return {
+        "sport": sport,
+        "action": action,
+        "competition": competition,
+        "team": team,
+    }
+# -------------------------
+# Valid actions by sport
+# -------------------------
+VALID_ACTIONS_BY_SPORT = {
+    "fb": {"scores", "fixtures", "news", "table", "competitions"},
+    "tn": {"scores", "fixtures", "news", "competitions"},
+    "f1": {"scores", "fixtures", "news"},
+    "nba": {"scores", "fixtures", "news"},
+    "ufc": {"scores", "fixtures", "news"},
+    "all": {"scores", "fixtures", "news"},
+}
+def validate_command(cmd: dict) ->[bool, str | None]:
+    sport = cmd["sport"]
+    action = cmd["action"]
+
+    if sport not in VALID_ACTIONS_BY_SPORT:
+        return False, f"Unknown sport: {sport}"
+    if action not in VALID_ACTIONS_BY_SPORT[sport]:
+        return False, f"'{action}' is not supported for sport '{sport}'"
+    if action == "competitions" and cmd["competition"] is not None:
+        return False, "The 'competitions' action does not take a team. Try: sport fb competitions"
+
+    return True, None
+
+if __name__ == "__main__":
+    while True:
+        cmd = input("> ").strip()
+        if cmd.lower() in {"exit", "quit"}:
+            break
+        try:
+            print(parse_command(cmd))
+        except SystemExit:
+            print("Invalid command")
