@@ -188,8 +188,8 @@ def build_parser():
 def parse_command(command: str):
     args_list = shlex.split(command)
 
-    # allow leading keyword "sport"
-    if args_list and args_list[0].lower() == "sportful":
+    # allow leading keyword "sportful"
+    if args_list and args_list[0].lower() in {"sportful", "sportly", "shub", "fulsport"}:
         args_list = args_list[1:]
 
     parser = build_parser()
@@ -198,38 +198,38 @@ def parse_command(command: str):
     sport = normalize_token(parsed_args.sport, SPORT_ALIASES)
     action = normalize_token(parsed_args.action, ACTION_ALIASES_FLATTENED)
 
-    targets = [normalize_raw_token(t) for t in parsed_args.targets]
-
-    # FIX 
-    
-    # 1. Initialize variables to None so they always exist
-    first_target = None
+    # defaults (so these names always exist)
     competition = None
     team = None
 
-    # 2. Safely assign first_target
-    if len(targets) >= 1:
-        first_target = targets[0]
+    targets = [normalize_raw_token(t) for t in parsed_args.targets]
+    first_target = targets[0] if targets else None
 
-    # 3. Only run logic if we actually have a target
-    if first_target and (
-        (sport == "fb" and first_target in FOOTBALL_COMP_ALIASES)
-        or (sport == "tn" and first_target in TENNIS_TOUNRAMENT_ALIASES)
-    ):
-        competition = normalize_competition(sport, first_target)
+    if first_target:
+        looks_like_competition = (
+            (sport == "fb" and first_target in FOOTBALL_COMP_ALIASES)
+            or (sport == "tn" and first_target in TENNIS_TOUNRAMENT_ALIASES)
+        )
 
-        if len(targets) >= 2:
-            team = normalize_token(targets[1], TEAM_ALIASES)
-            
-    # If we have targets but it wasn't a competition, treat the first target as the team
-    elif first_target:
-        competition = None
-        team = normalize_token(first_target, TEAM_ALIASES)
-        
-    # --- FIX ENDS HERE ---
+        if looks_like_competition:
+            competition = normalize_competition(sport, first_target)
+            if len(targets) >= 2:
+                team = normalize_token(targets[1], TEAM_ALIASES)
+        else:
+            team = normalize_token(first_target, TEAM_ALIASES)
 
-    # Now you can safely return or use sport, action, competition, and team
-    return sport, action, competition, team
+    return {
+        "sport": sport,
+        "action": action,
+        "competition": competition,
+        "team": team,
+        "options": {
+            "sincedays": parsed_args.sincedays,
+            "untildays": parsed_args.untildays,
+            "limit": parsed_args.limit,
+        },
+    }
+
 
 # -------------------------
 # Valid actions by sport
@@ -254,6 +254,92 @@ def validate_command(cmd: dict) -> tuple[bool, str | None]:
         return False, "The 'competitions' action does not take a team. Try: sport fb competitions"
 
     return True, None
+# -------------------------
+
+# Command Handlers
+# -------------------------
+#football handlers
+def handle_fb_competitions(cmd: dict) -> str:
+    competetions = [
+        "Premier League",
+        "Champions League",
+        "FA Cup",
+        "Club World Cup",
+        "World Cup",
+        "La Liga",
+        "Serie A",
+        "Bundesliga",
+        "Ligue 1",
+        "MLS",
+        "Championship",
+     ]
+    lines = ["Available Football Competitions:"]
+    for comp in competetions:
+        lines.append(f"- {comp}")
+    return "\n".join(lines)
+
+def handle_fb_scores(cmd: dict) -> str:
+    team = cmd["team"]
+    competition = cmd["competition"]
+
+    since = cmd["options"]["sincedays"]
+    until = cmd["options"]["untildays"]
+    limit = cmd["options"]["limit"]
+    
+    return ("TODO: fetch football scores\n"
+            f"- competition={competition}, - team={team}, - since days={since}, - until days={until}, - limit={limit}")
+
+def handle_fb_news(cmd: dict) -> str:
+     team = cmd["team"]
+     since = cmd["options"]["sincedays"]
+     until = cmd["options"]["untildays"]
+     limit = cmd["options"]["limit"]
+     return ("TODO: fetch football news\n"
+        f"- team={team}", 
+        f"- since days={since}, "
+        f"- until days={until}, "
+        f"- limit={limit}")
+     
+
+def handle_fb_fixtures(cmd: dict) -> str:
+    return "Football fixtures handler not yet implemented." 
+    
+     
+#---tennis handlers
+def handle_tn_competitions(cmd: dict) -> str:
+    tournaments = [
+        "Australian Open",
+        "French Open",
+        "Wimbledon",
+        "US Open",
+        "Masters 1000's",
+        "Masters 500's",
+    ]
+    lines = ["Available Tennis Tournaments:"]
+    for tour in tournaments:
+        lines.append(f"- {tour}")
+    return "\n".join(lines)     
+
+        
+
+def dispatch_command(cmd: dict):
+    sport = cmd["sport"]
+    action = cmd["action"]
+
+    if sport == "fb" and action == "competitions":
+        return handle_fb_competitions(cmd)
+    if sport == "fb" and action == "scores":
+        return handle_fb_scores(cmd)
+    elif sport == "fb" and action == "news":
+        return handle_fb_news(cmd)
+    
+    return f"TODO: handle {sport} {action}"
+    
+    
+
+
+# -------------------------
+
 
 if __name__ == "__main__":
     while True:
@@ -261,6 +347,13 @@ if __name__ == "__main__":
         if cmd.lower() in {"exit", "quit"}:
             break
         try:
-            print(parse_command(cmd))
+            parsed = parse_command(cmd)
+            ok, err = validate_command(parsed)
+            if not ok:
+                print(err)
+            else:
+                result = dispatch_command(parsed)
+                print(result)
         except SystemExit:
             print("please provide valid command arguments")
+    
