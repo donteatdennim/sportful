@@ -1,7 +1,7 @@
 # cli_commands
 import argparse
 import shlex
-
+from providers.football import get_competitions
 # -------------------------
 # Alias tables (canonical)
 # -------------------------
@@ -260,23 +260,14 @@ def validate_command(cmd: dict) -> tuple[bool, str | None]:
 # -------------------------
 #football handlers
 def handle_fb_competitions(cmd: dict) -> str:
-    competetions = [
-        "Premier League",
-        "Champions League",
-        "FA Cup",
-        "Club World Cup",
-        "World Cup",
-        "La Liga",
-        "Serie A",
-        "Bundesliga",
-        "Ligue 1",
-        "MLS",
-        "Championship",
-     ]
+    competitions = get_competitions()
+
     lines = ["Available Football Competitions:"]
-    for comp in competetions:
+    for comp in competitions:
         lines.append(f"- {comp}")
+
     return "\n".join(lines)
+
 
 def handle_fb_scores(cmd: dict) -> str:
     team = cmd["team"]
